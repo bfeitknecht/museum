@@ -4,3 +4,13 @@
 .private/
 result
 result-*
+
+# This project
+/public/
+/resources/
+/.hugo-settings.toml
+.hugo_build.lock
+hugo_stats.json
+.ruff_cache/
+.venv/
+__pycache__/

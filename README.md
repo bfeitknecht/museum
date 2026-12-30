@@ -1,61 +1,53 @@
-# template
+# museum
 
-The start of a new project. All projects have this shape, so the commands and the files are the same everywhere.
+A gallery that you host yourself, for photos, video, audio and writing. You add and edit
+everything in the browser. The pages are static and work without JavaScript.
+
+- **Albums and pieces**, with tags, a fullscreen viewer, and RSS and Atom feeds.
+- **An editor** for titles, captions, order, cover, crop and rotation, with drafts.
+- **Your originals stay private.** museum publishes lossless WebP and small copies, so
+  that pages load fast. Videos become WebM.
+- **Camera data** next to each photo. The position is off by default, and museum then
+  removes it from the published files too.
 
 ## Start
 
-```nu
-gh repo create bfeitknecht/NAME --public --template bfeitknecht/template --clone
-cd NAME
-direnv allow
-just
+```sh
+docker run -p 8080:8080 -p 127.0.0.1:8081:8081 -v museum:/data \
+  -e MUSEUM_PASSWORD='a long password' ghcr.io/bfeitknecht/museum
 ```
 
-1. Write `NAME` and one line about the project in `flake.nix` and `AGENTS.md`. Replace this `README.md`.
-2. Choose where you push. The other side gets a copy from CI.
+The gallery is at <http://localhost:8080>. The editor is at <http://localhost:8081>, with
+any user name and your password. A sample album shows what a gallery looks like.
 
-   | `origin` | Delete                                        | Secret for the copy                 |
-   | -------- | --------------------------------------------- | ----------------------------------- |
-   | GitHub   | `.tangled/`                                   | `KNOT_DEPLOY_KEY` in GitHub Actions |
-   | Knot     | `.github/workflows/ci.yaml` and `mirror.yaml` | `GITHUB_DEPLOY_KEY` in Tangled      |
+For a real gallery, take [compose.yaml](compose.yaml) and [museum.toml](museum.toml), and
+read [the manual](docs/manual.md). Before you open the editor to a network, put HTTPS in
+front of it.
 
-   For the knot, change the first line of `AGENTS.md` too. The keys and the other repository:
-   [infra, docs/OPERATIONS.md](https://github.com/bfeitknecht/infra/blob/main/docs/OPERATIONS.md), section 6.
+## Develop
 
-3. Add tools in `flake.nix`, formatters in `treefmt.toml`, build output in `.gitignore`.
-4. Add the recipes that the project needs. Use these names.
+```sh
+just serve         # the pages of the sample gallery, http://127.0.0.1:8080
+just check         # everything CI runs
+just build --run   # the container, with the editor
+```
 
-## Commands
+You need Nix. `direnv` or `nix develop` loads the tools.
 
-| Command                          | Meaning                                                                            |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| `just`                           | list the commands                                                                  |
-| `just serve`                     | run it here with live reload on <http://127.0.0.1:8080> (`--port` for another)     |
-| `just build`                     | build it. `--image`: the container image, `--run`: also start the image            |
-| `just generate --NAME`           | remake files that Git keeps. Without a flag it lists the choices                   |
-| `just new NAME`                  | start a new piece of content                                                       |
-| `just fmt`                       | format every file. `--check` only reports                                          |
-| `just test`                      | run the tests                                                                      |
-| `just check`                     | everything CI runs. It changes no file in Git                                      |
-| `just clean`                     | remove build output, never data                                                    |
-| `just install`, `just uninstall` | put it on this machine, and remove it                                              |
-| `just bump --patch`              | only if a file holds the version: write the next one, date the changelog           |
-| `just release --patch`           | tag the next version and push the tag. `--minor`, `--major`, `--pre rc`, `--check` |
-| `just publish`                   | send content or a package to its public place                                      |
-| `just admin COMMAND`             | manage the live service. Alone it lists the commands                               |
+```text
+src/museum/   processor, editor, supervisor (Python, no packages)
+layouts/      Hugo templates
+static/       CSS, fonts, icon, keyboard script
+content/      the sample gallery
+```
 
-Agents run `release`, `publish` and `admin` only on request. A recipe with a leading `_` is a part of other recipes.
+[exhib](https://github.com/bfeitknecht/exhib) is a gallery built with museum:
+[gallery.0xbf.ch](https://gallery.0xbf.ch).
 
-The Git tag is the version. No file repeats it, except when a format needs it (`Cargo.toml`, `typst.toml`).
+## Credits
 
-## Copy from
-
-| For                               | Look at                                                                                                          |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| A container image                 | `Dockerfile` and `.github/workflows/publish-image.yaml` in [polyphony](https://github.com/bfeitknecht/polyphony) |
-| Python with uv                    | [finma](https://github.com/bfeitknecht/finma)                                                                    |
-| Rust, `just bump` and a changelog | [apex](https://github.com/bfeitknecht/apex)                                                                      |
-| A Typst package                   | [spicky](https://github.com/bfeitknecht/spicky)                                                                  |
+Place names: [GeoNames](https://www.geonames.org), CC BY 4.0. Font:
+[Commit Mono](https://commitmono.com), OFL.
 
 ## License
 

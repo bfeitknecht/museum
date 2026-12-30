@@ -1,0 +1,22 @@
+# The settings of your gallery. Every line is optional.
+name = "museum"
+address = "http://localhost:8080/" # the public address of the gallery
+description = "Albums and pieces."
+language = "en"
+timezone = ""                      # for dates without a zone, such as "Europe/Zurich". Empty: UTC in the image
+
+footer_name = "" # the text at the bottom left
+footer_link = "" # where that text leads
+
+# Publish where a photo was taken: coordinates and the nearest town. While it is
+# false, museum removes the position from every file that it publishes.
+gps = false
+
+# The address of a polyphony site (https://github.com/bfeitknecht/polyphony)
+# turns on mixtapes. Their share links lead there.
+mixtapes = ""
+
+# Sign in to the editor through a login proxy such as authentik, not with a
+# password. The proxy sends the user name in this header.
+proxy_user = ""
+proxy_header = "X-authentik-username"

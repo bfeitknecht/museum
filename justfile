@@ -4,19 +4,44 @@
 default:
     @just --list
 
+# Serve the pages of the sample gallery with live reload on http://127.0.0.1:8080
+[arg("port", long)]
+serve port="8080": _settings
+    hugo server --bind 127.0.0.1 --port {{ quote(port) }} --baseURL http://127.0.0.1/ --config .hugo-settings.toml,hugo.toml
+
+# Build the container image. --run: also start it, with the editor on http://127.0.0.1:8081 (password: museum-preview)
+[arg("run", long, value="yes")]
+build run="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docker build --build-arg TARGETARCH="$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')" -t museum:dev .
+    if [[ -n "{{ run }}" ]]; then
+        exec docker run --rm -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 -e MUSEUM_PASSWORD=museum-preview museum:dev
+    fi
+
 # Format every file (treefmt.toml). --check only reports.
 [arg("check", long, value="--ci")]
 fmt check="":
     treefmt {{ check }}
 
-# Run the tests
+# Run the tests, and build the sample gallery in a temporary directory
 test:
-    @echo "no tests yet"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    PYTHONPATH=src python3 -m unittest discover -s tests
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "${tmp}"' EXIT
+    just _settings
+    hugo --quiet --config .hugo-settings.toml,hugo.toml --destination "${tmp}"
 
-# Everything CI runs: format, tests
-check: (fmt "--ci") test
+# Everything CI runs: format, lint, tests
+check: (fmt "--ci") _lint test
 
-# Tag the next version and push. --check only validates. Pre-release: --pre rc
+# Remove build output
+clean:
+    rm -rf public resources .hugo_build.lock .hugo-settings.toml hugo_stats.json
+
+# Tag the next version and push. CI publishes ghcr.io/bfeitknecht/museum. --check only validates. Pre-release: --pre rc
 [arg("check", long, value="yes")]
 [arg("major", long, value="major")]
 [arg("minor", long, value="minor")]
@@ -40,7 +65,15 @@ release major="" minor="" patch="" pre="" check="":
     if [[ -n "{{ check }}" ]]; then echo "release: ${tag} is ready"; exit; fi
     git tag -a --cleanup=whitespace "${tag}" "${head}" -m "Release ${version}"
     git push origin "refs/tags/${tag}"
-    echo "release: pushed ${tag}"
+    echo "release: pushed ${tag}; CI publishes ghcr.io/bfeitknecht/museum"
+
+# Lint (ruff)
+_lint:
+    ruff check src tests
+
+# The settings in museum.toml, for Hugo
+_settings:
+    PYTHONPATH=src python3 -m museum config > .hugo-settings.toml
 
 # Print the version after `current`. A level ends a pre-release: 0.3.0-rc.1, minor, gives 0.3.0.
 [positional-arguments]

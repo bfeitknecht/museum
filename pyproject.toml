@@ -1,0 +1,20 @@
+[project]
+name = "museum"
+version = "0.0.0"                                                  # not used: the Git tag is the version
+description = "Self-hosted gallery for photos, video and writing."
+requires-python = ">=3.15"
+dependencies = []
+
+[project.scripts]
+museum = "museum.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+src = ["src"]
+
+# The ruff 0.15 default rules. The ruff version comes from flake.lock.
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

@@ -1,6 +1,6 @@
 {
   # The tools for this repository: `nix develop`, or direnv (`.envrc`).
-  description = "template: the start of a new project";
+  description = "museum: a self-hosted gallery (Hugo, Python)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -26,6 +26,7 @@
             pkgs.prettier
             pkgs.taplo
             pkgs.just
+            pkgs.ruff
           ];
           text = ''exec ${pkgs.lib.getExe pkgs.treefmt} "$@"'';
         };
@@ -36,6 +37,14 @@
           packages = [
             (treefmt pkgs)
             pkgs.just
+            pkgs.exiftool
+            pkgs.ffmpeg
+            pkgs.hugo
+            pkgs.libwebp
+            pkgs.python3
+            pkgs.qrencode
+            pkgs.ruff
+            pkgs.uv
           ];
         };
       });

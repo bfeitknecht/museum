@@ -1,0 +1,18 @@
+# MUSEUM_PASSWORD='a long password' docker compose up
+services:
+  museum:
+    image: ghcr.io/bfeitknecht/museum:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080" # the gallery
+      - "127.0.0.1:8081:8081" # the editor, only on this machine
+    environment:
+      MUSEUM_PASSWORD: ${MUSEUM_PASSWORD:?set a password for the editor}
+    volumes:
+      - data:/data
+      - ./museum.toml:/app/museum.toml:ro
+      # Your own styles, after the ones of museum:
+      # - ./style.css:/app/style.css:ro
+
+volumes:
+  data:

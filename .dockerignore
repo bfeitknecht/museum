@@ -1,0 +1,16 @@
+/public/
+/resources/_gen/
+.hugo_build.lock
+.DS_Store
+.git/
+.github/
+README.md
+__pycache__/
+justfile
+.venv/
+docs/
+**/__pycache__/
+.ruff_cache/
+tests/
+compose.yaml
+museum.toml
