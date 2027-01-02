@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import base64
 import filecmp
 import gzip
-import json
 import os
 import shutil
 import subprocess
 import time
 import tomllib
-import zlib
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -29,7 +26,7 @@ from .media import (
 )
 from .paths import APP, CONTENT, DATA, DRAFTS, ORIGINALS, PUBLIC, RESOURCES, TRASH
 from .metadata import drop_place
-from .mixtape import checked_tracks
+from .mixtape import checked_tracks, share_link
 from .rules import (
     IMAGE_EXTS,
     SECTIONS,
@@ -250,27 +247,7 @@ def piece_body(package: Path) -> str:
     return "\n" + body.lstrip("\n")
 
 
-# Keys of a track in a polyphony share link (polyphony docs/share-links.md).
-SHARE_KEYS = ("title", "artist", "album", "isrc")
 QR = "qr.svg"
-
-
-def share_link(name: str, source: str | None, tracks: list[dict]) -> str:
-    """The polyphony link that carries the mixtape in its fragment.
-
-    Format (fixed by polyphony): #v1.<base64url, no padding, of raw DEFLATE
-    of the UTF-8 JSON {name, source?, tracks: [{title, artist, album?, isrc?}]}>.
-    """
-    data: dict = {"name": name}
-    if source:
-        data["source"] = source
-    data["tracks"] = [{k: t[k] for k in SHARE_KEYS if t.get(k)} for t in tracks]
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    packer = zlib.compressobj(9, zlib.DEFLATED, -15)
-    raw = packer.compress(text.encode()) + packer.flush()
-    return (
-        SETTINGS.mixtapes + "#v1." + base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
-    )
 
 
 def write_qr(link: str, target: Path) -> bool:

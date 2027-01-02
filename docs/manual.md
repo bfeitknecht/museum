@@ -107,6 +107,11 @@ published. The originals in `/data/originals` keep their data and are never serv
 site, adds a third kind: a track list with share links and a QR code. Turning it off later does
 not remove published mixtapes.
 
+Run `museum mixtape https://music.example.org/Abcd1234 folder` to read a short link from
+the configured site. When you publish, museum sends the title, source and tracks to that
+site. Anyone with the short link or QR code can read the stored playlist. Both operations
+need a connection to polyphony.
+
 ## Commands
 
 `docker exec museum museum COMMAND`:

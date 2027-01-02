@@ -10,6 +10,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -161,9 +162,72 @@ class Settings(Library):
         self.upload("tape", 'kind = "mixtape"\n[[tracks]]\ntitle = "a"\nartist = "b"\n')
         with self.assertRaisesRegex(AssertionError, "mixtapes are off"):
             self.publish("tape")
-        self.publish("tape", 'mixtapes = "https://music.example.org"')
+        requests = []
+
+        class Links(BaseHTTPRequestHandler):
+            def do_POST(self):
+                requests.append(
+                    (
+                        self.path,
+                        json.loads(
+                            self.rfile.read(int(self.headers["Content-Length"]))
+                        ),
+                    )
+                )
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"id":"Abcd1234"}')
+
+            def do_GET(self):
+                requests.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(
+                    b'{"name":"Test","tracks":[{"title":"a","artist":"b","link":"https://music.example.org/a"}]}'
+                )
+
+        server = HTTPServer(("127.0.0.1", 0), Links)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        site = f"http://127.0.0.1:{server.server_port}"
+        settings = f'mixtapes = "{site}"'
+        code = "from museum import mixtape\n"
+        with self.assertRaisesRegex(AssertionError, "short link"):
+            run(
+                self.data,
+                code + "mixtape.read_link('https://wrong.example/Abcd1234')",
+                settings,
+            )
+        folder = self.data / "incoming/tape"
+        run(
+            self.data,
+            code
+            + f"assert mixtape.main(['{site}/Abcd1234?to=tidal', {str(folder)!r}]) == 0",
+            settings,
+        )
+        self.publish("tape", settings)
+        self.assertEqual(requests[0], "/api/links/Abcd1234")
+        self.assertEqual(
+            requests[1],
+            (
+                "/api/links",
+                {
+                    "name": "Test",
+                    "tracks": [
+                        {
+                            "title": "a",
+                            "artist": "b",
+                            "link": "https://music.example.org/a",
+                        }
+                    ],
+                },
+            ),
+        )
         page = (self.data / "public/mixtapes/tape/index.html").read_text()
-        self.assertIn("https://music.example.org/#v1.", page)
+        self.assertEqual(page.count(f"{site}/Abcd1234"), 4)
+        self.assertIn(f"{site}/Abcd1234?to=tidal", page)
+        self.assertIn("qr.svg", page)
 
 
 class Editor(Library):

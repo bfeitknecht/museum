@@ -1,9 +1,6 @@
 """``museum mixtape LINK FOLDER``: write the manifest of a mixtape.
 
-LINK is a polyphony share link (https://…/#v1.…). Its
-fragment holds the mixtape: name, source link and tracks. Make it in
-polyphony: sign in, pick the playlist, share. This command reads the link
-only. It makes no network request.
+LINK is a short link from the polyphony site in museum.toml.
 
 Run it again on the same folder to update the track list. The title, date,
 description and tags you wrote stay as they are.
@@ -11,33 +8,74 @@ description and tags you wrote stay as they are.
 
 from __future__ import annotations
 
-import base64
 import json
+import re
 import sys
 import tomllib
-import zlib
 from datetime import UTC, datetime
+from http.client import HTTPException
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .rules import SLUG, current_kind, toml_string
+from .settings import SETTINGS
 
 USAGE = "usage: museum mixtape <polyphony-share-link> <folder>"
 
 
-def decode(link: str) -> dict:
-    """The mixtape in a polyphony share link. Inverse of bundle.share_link."""
-    fragment = urlsplit(link).fragment
-    if not fragment.startswith("v1."):
-        raise ValueError("not a polyphony share link (no #v1. fragment)")
-    payload = fragment[3:]
+LINK_ID = re.compile(r"[A-Za-z0-9]{8,43}")
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def polyphony(path: str, body: bytes | None = None) -> dict:
+    if not SETTINGS.mixtapes:
+        raise ValueError("set mixtapes in museum.toml")
+    request = Request(SETTINGS.mixtapes + "api/links" + path, data=body)
+    if body is not None:
+        request.add_header("Content-Type", "application/json")
     try:
-        raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
-        data = json.loads(zlib.decompress(raw, -15).decode())
-    except (ValueError, zlib.error) as exc:
-        raise ValueError(f"the share link does not decode: {exc}") from None
-    if not isinstance(data, dict) or not data.get("tracks"):
-        raise ValueError("the share link has no tracks")
+        with build_opener(NoRedirect).open(request, timeout=15) as response:
+            raw = response.read(512 * 1024 + 1)
+        if len(raw) > 512 * 1024:
+            raise ValueError("response exceeds 512 KiB")
+        data = json.loads(raw)
+    except (OSError, HTTPException, ValueError) as exc:
+        raise ValueError(f"polyphony: {exc}") from None
+    if not isinstance(data, dict):
+        raise ValueError("invalid polyphony response")
+    return data
+
+
+def share_link(name: str, source: str | None, tracks: list[dict]) -> str:
+    rows = [{"link" if k == "url" else k: v for k, v in t.items()} for t in tracks]
+    data = {"name": name, "tracks": rows}
+    if source:
+        data["source"] = source
+    body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+    key = polyphony("", body).get("id")
+    if not isinstance(key, str) or not LINK_ID.fullmatch(key):
+        raise ValueError("invalid polyphony link ID")
+    return SETTINGS.mixtapes + key
+
+
+def read_link(link: str) -> dict:
+    address = link.partition("?")[0]
+    key = address.removeprefix(SETTINGS.mixtapes)
+    if address == key or not LINK_ID.fullmatch(key):
+        raise ValueError("use a short link from the polyphony site in museum.toml")
+    data = polyphony("/" + key)
+    if not isinstance(data.get("name"), str) or not isinstance(
+        data.get("tracks"), list
+    ):
+        raise ValueError("invalid polyphony playlist")
+    for track in data["tracks"]:
+        if isinstance(track, dict) and "link" in track:
+            track["url"] = track.pop("link")
     return data
 
 
@@ -117,7 +155,7 @@ def main(args: list[str]) -> int:
         print(f"{path} is not a mixtape manifest.", file=sys.stderr)
         return 1
     try:
-        data = decode(link)
+        data = read_link(link)
         text = render(data, old)
     except ValueError as exc:
         print(exc, file=sys.stderr)

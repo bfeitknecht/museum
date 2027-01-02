@@ -1,7 +1,4 @@
-{{/* A mixtape: optional cover, the track list from the manifest, then the
-     share block. The polyphony link carries the whole mixtape in its
-     fragment, so it never expires. The listener picks a service there,
-     signs in and imports the mixtape. */}}
+{{/* The QR code and the service links use the same stored playlist. */}}
 {{ define "main" }}
 {{ $media := partial "media/media-view.html" . }}
 <main class="mixtape-page" id="mixtape-main">
@@ -27,7 +24,7 @@
     <nav class="mixtape-links" aria-label="Listen">
       <a href="{{ $share }}" rel="noopener">polyphony</a>
       {{- range slice (slice "spotify" "Spotify") (slice "tidal" "TIDAL") (slice "youtube" "YouTube Music") }}
-      <a href="{{ replace $share "/#" (printf "/?to=%s#" (index . 0)) }}" rel="noopener">{{ index . 1 }}</a>
+      <a href="{{ $share }}?to={{ index . 0 }}" rel="noopener">{{ index . 1 }}</a>
       {{- end }}
       {{ with $.Params.source }}<a href="{{ . }}" rel="noopener">source</a>{{ end }}
     </nav>
